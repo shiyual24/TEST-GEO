@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Club GPS Test</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;padding:16px;background:#fff;color:#111}
+button,select{font-size:18px;padding:12px;width:100%;margin:6px 0;box-sizing:border-box}
+#result{font-size:22px;font-weight:700;padding:16px;border-radius:8px;background:#eee;margin:10px 0;white-space:pre-line}
+pre{white-space:pre-wrap;font-size:13px}
+</style></head><body>
+<h2>Robotics Club GPS Test</h2>
+<label>Where are you standing?
+<select id="spot"><option>Inside club room</option><option>Just outside door</option><option>About 50 m away</option><option>About 150 m away</option><option>Far side of campus</option></select></label>
+<button id="go">Test my location</button>
+<div id="result">Press the button and allow location.</div>
+<button id="copy">Copy all results</button>
+<pre id="log"></pre>
+<script>
+const CLUB={lat:25.141335184328437,lng:75.80808560891717},RADIUS=75,MAX_ACC=100;
+const $=id=>document.getElementById(id);
+function distance(lat,lng){
+  const r=d=>d*Math.PI/180;
+  const a=Math.sin(r(lat-CLUB.lat)/2)**2+Math.cos(r(CLUB.lat))*Math.cos(r(lat))*Math.sin(r(lng-CLUB.lng)/2)**2;
+  return 2*6371000*Math.asin(Math.sqrt(a));
+}
+$('go').onclick=()=>{
+  if(!navigator.geolocation){$('result').textContent='This browser has no location support.';return}
+  const spot=$('spot').value;
+  $('go').disabled=true;$('result').style.background='#eee';$('result').textContent='Finding you...';
+  navigator.geolocation.getCurrentPosition(p=>{
+    const d=Math.round(distance(p.coords.latitude,p.coords.longitude)),acc=Math.round(p.coords.accuracy);
+    const verdict=acc>MAX_ACC?'RETRY (weak GPS)':d<=RADIUS?'PASS':'FAIL (too far)';
+    $('result').textContent=`${verdict}\nDistance: ${d} m\nAccuracy: ±${acc} m`;
+    $('result').style.background=verdict==='PASS'?'#c8f7c5':verdict.startsWith('RETRY')?'#ffeeb0':'#ffd0d0';
+    $('log').textContent+=`${new Date().toLocaleTimeString()} | ${spot} | ${d} m | ±${acc} m | ${verdict}\n`;
+    $('go').disabled=false;
+  },e=>{
+    $('result').textContent='Could not get location: '+e.message;$('go').disabled=false;
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+};
+$('copy').onclick=()=>navigator.clipboard.writeText($('log').textContent).then(()=>$('copy').textContent='Copied',()=>$('copy').textContent='Select the text below and copy it');
+</script></body></html>
